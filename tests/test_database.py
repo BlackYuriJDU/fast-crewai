@@ -1,6 +1,8 @@
-"""Tests for the Python fallback of AcceleratedSQLiteWrapper."""
+"""Tests for AcceleratedSQLiteWrapper."""
 
-from fast_crewai.database import AcceleratedSQLiteWrapper
+import pytest
+
+from fast_crewai.database import _RUST_AVAILABLE, AcceleratedSQLiteWrapper
 
 
 def _db(tmp_path):
@@ -38,3 +40,40 @@ def test_python_search_still_matches_substrings(tmp_path):
         "Raised prices by 50 dollars",
         "Raised prices by 50% in Q3",
     ]
+
+
+# The type of "id" must not depend on whether the Rust extension is used.
+# (The ids avoid the word "rust": conftest.py would otherwise mark these tests
+# rust_required and skip them.)
+_BACKENDS = [
+    pytest.param(False, id="pure-python"),
+    pytest.param(
+        True,
+        id="native-extension",
+        marks=pytest.mark.skipif(not _RUST_AVAILABLE, reason="Rust extension not built"),
+    ),
+]
+
+
+@pytest.mark.parametrize("use_rust", _BACKENDS)
+def test_search_memories_fts_returns_int_ids(tmp_path, use_rust):
+    db = AcceleratedSQLiteWrapper(str(tmp_path / "ids.db"), use_rust=use_rust)
+    assert db.implementation == ("rust" if use_rust else "python")
+    db.save_memory("Deploy the billing service", {}, "2026-01-01T00:00:00", 1.0)
+
+    results = db.search_memories_fts("billing")
+
+    assert results
+    assert all(type(row["id"]) is int for row in results), results
+
+
+@pytest.mark.parametrize("use_rust", _BACKENDS)
+def test_get_all_memories_returns_int_ids(tmp_path, use_rust):
+    db = AcceleratedSQLiteWrapper(str(tmp_path / "ids.db"), use_rust=use_rust)
+    db.save_memory("Deploy the billing service", {}, "2026-01-01T00:00:00", 1.0)
+    db.save_memory("Rotate the API keys", {}, "2026-01-02T00:00:00", 1.0)
+
+    results = db.get_all_memories()
+
+    assert len(results) == 2
+    assert all(type(row["id"]) is int for row in results), results

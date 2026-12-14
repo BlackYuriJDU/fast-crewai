@@ -78,6 +78,17 @@ def _validate_db_path(db_path: str) -> None:
         )
 
 
+def _parse_id(value: Any) -> Optional[int]:
+    """Return a memory id as an int.
+
+    The Rust extension returns every column as a string, while the Python
+    fallback returns SQLite's integer, so normalize to int on both paths.
+    """
+    if value is None:
+        return None
+    return int(value)
+
+
 class AcceleratedSQLiteWrapper:
     """
     High-performance SQLite wrapper using Rust backend.
@@ -369,7 +380,7 @@ class AcceleratedSQLiteWrapper:
                         metadata = {}
                     parsed_results.append(
                         {
-                            "id": row.get("id"),
+                            "id": _parse_id(row.get("id")),
                             "task_description": row.get("task_description"),
                             "metadata": metadata,
                             "datetime": row.get("datetime"),
@@ -446,7 +457,7 @@ class AcceleratedSQLiteWrapper:
                         metadata = {}
                     parsed_results.append(
                         {
-                            "id": row.get("id"),
+                            "id": _parse_id(row.get("id")),
                             "task_description": row.get("task_description"),
                             "metadata": metadata,
                             "datetime": row.get("datetime"),
