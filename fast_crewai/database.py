@@ -394,11 +394,14 @@ class AcceleratedSQLiteWrapper:
         search_query = """
             SELECT id, task_description, metadata, datetime, score
             FROM long_term_memories
-            WHERE task_description LIKE ? OR metadata LIKE ?
+            WHERE task_description LIKE ? ESCAPE '\\' OR metadata LIKE ? ESCAPE '\\'
             ORDER BY datetime DESC
             LIMIT ?
         """
-        search_pattern = f"%{query}%"
+        # Match the query literally: escape LIKE wildcards (and the escape
+        # character itself) so "50%" or "user_id" are not treated as patterns.
+        escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        search_pattern = f"%{escaped}%"
         rows = self._python_execute_query(search_query, (search_pattern, search_pattern, limit))
         parsed_results = []
         for row in rows:
