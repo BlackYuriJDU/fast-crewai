@@ -1,6 +1,8 @@
 # Fast-CrewAI
 
-**Drop-in performance acceleration for CrewAI** - Get up to **34x faster serialization**, **17x faster tool execution**, and **11x faster database search** with zero code changes to your existing CrewAI projects.
+**Rust-powered acceleration for CrewAI** - serde-based message serialization, SQLite FTS5 search with BM25 ranking, TF-IDF memory search and dependency-aware task scheduling, with a one-line shim for existing CrewAI projects.
+
+> **Status:** The shim targets CrewAI's memory and storage classes from before CrewAI 1.10 (last passing compatibility run: CrewAI 1.7.2, January 2026). CrewAI 1.10 replaced that memory system, so on current releases the shim applies few or no patches ([#2](https://github.com/neul-labs/fast-crewai/issues/2), [#4](https://github.com/neul-labs/fast-crewai/issues/4)). Performance figures are being re-measured end to end on a current CrewAI release ([#3](https://github.com/neul-labs/fast-crewai/issues/3)).
 
 [![CI](https://github.com/neul-labs/fast-crewai/workflows/CI/badge.svg)](https://github.com/neul-labs/fast-crewai/actions)
 [![Compatibility](https://github.com/neul-labs/fast-crewai/workflows/CrewAI%20Compatibility%20Tests/badge.svg)](https://github.com/neul-labs/fast-crewai/blob/main/COMPATIBILITY.md)
@@ -28,15 +30,15 @@ import fast_crewai.shim  # Add this before importing CrewAI
 from crewai import Agent, Task, Crew  # Your existing code remains unchanged!
 ```
 
-That's it! Your existing CrewAI code now benefits from Rust-powered acceleration.
+That's it! On CrewAI releases before 1.10 (tested with 1.7.2), the shim swaps in Rust-backed memory and storage components. See the Status note above for current releases.
 
 ## 🏎️ What Gets Faster
 
 | Component | Performance Boost | What This Means |
 |-----------|-------------------|-----------------|
-| **Serialization** | 🚀 **34x faster** | Agent message serialization using serde |
-| **Tool Execution** | 🚀 **17x faster** | Result caching and JSON validation |
-| **Database Search** | 🚀 **11x faster** | FTS5 full-text search with BM25 ranking |
+| **Serialization** | 🚀 **serde JSON** | `AgentMessage` serialization in Rust (use directly; not patched into CrewAI) |
+| **Tool Execution** | 🔧 **In progress** | Result caching and JSON validation; Rust execution path not wired in yet ([#2](https://github.com/neul-labs/fast-crewai/issues/2)) |
+| **Database Search** | 🚀 **FTS5 + BM25** | Full-text search with BM25 relevance ranking |
 | **Memory Storage** | ✅ **TF-IDF search** | Semantic search using cosine similarity |
 | **Task Execution** | ✅ **Dependency tracking** | Topological sort and parallel scheduling |
 
@@ -51,7 +53,7 @@ Fast-CrewAI uses **smart monkey patching** that seamlessly integrates with your 
 from crewai import Agent, Task, Crew  # This automatically gets accelerated!
 
 # Just add this line once at the top of your main file
-import fast_crewai.shim  # Activates acceleration for all CrewAI components
+import fast_crewai.shim  # Activates acceleration for supported CrewAI components
 ```
 
 The acceleration happens automatically through **dynamic inheritance** - your tools, tasks, and other components get wrapped with performance improvements while keeping 100% API compatibility.
@@ -65,14 +67,6 @@ uv add fast-crewai
 
 # Or with pip
 pip install fast-crewai
-```
-
-### Rust crate
-
-`fast-crewai` is also published to [crates.io](https://crates.io/crates/fast-crewai) as the PyO3 extension module that powers the Python wheel. The Python package above is the intended interface for most users. To build against the Rust crate directly:
-
-```bash
-cargo add fast-crewai
 ```
 
 ### For Development
@@ -117,7 +111,7 @@ The `test-comparison` command runs complete CrewAI workflows that engage all acc
 - **Tool execution**: Through any tools used in the workflow (hooks enabled)
 - **Task execution**: Through CrewAI's task processing system (hooks enabled)
 
-For example, on basic workflows the comparison typically shows around 13% performance improvement:
+For example, a basic-workflow comparison from November 2025 (3 iterations, on a CrewAI release before the 1.10 memory rewrite) showed a 13% improvement:
 
 ```
 ==================================================
@@ -131,7 +125,7 @@ Percent Improvement: 13.00%
 ==================================================
 ```
 
-Higher improvements (2-5x) are typically seen with memory-intensive and database-heavy workflows where Fast-CrewAI's Rust acceleration provides greater benefits.
+Memory- and database-heavy workflows exercise more of the Rust components. An end-to-end comparison on a current CrewAI release is tracked in [#3](https://github.com/neul-labs/fast-crewai/issues/3).
 
 ## ⚙️ Configuration
 
@@ -152,25 +146,7 @@ export FAST_CREWAI_DATABASE=true  # Database acceleration
 
 ## 📊 Performance Benchmarks
 
-Latest benchmark results (see [BENCHMARK.md](BENCHMARK.md) for full details):
-
-### Performance Improvements
-
-| Component | Improvement | Details |
-|-----------|-------------|---------|
-| **Serialization** | 🚀 **34.5x faster** | 80,525 ops/s (Rust) vs 2,333 ops/s (Python) |
-| **Tool Execution** | 🚀 **17.3x faster** | Result caching with configurable TTL |
-| **FTS Database Search** | 🚀 **11.2x faster** | 10,206 ops/s (FTS5) vs 913 ops/s (LIKE) |
-| **Database Query** | 🚀 **1.3x faster** | Connection pooling with r2d2 |
-| **Memory Storage** | ✅ **Comparable** | TF-IDF semantic search |
-
-### Memory Usage
-
-| Component | Python | Rust | Savings |
-|-----------|--------|------|---------|
-| Tool Execution | 1.2 MB | 0.0 MB | **99% less** |
-| Serialization | 8.0 MB | 3.4 MB | **58% less** |
-| Database | 0.1 MB | 0.1 MB | **31% less** |
+Component micro-benchmarks from December 2025 (fast-crewai 0.1.0) are in [BENCHMARK.md](BENCHMARK.md). They are being replaced by an end-to-end comparison of the same CrewAI workflow with and without fast-crewai on a current CrewAI release, with like-for-like micro-benchmarks and memory measured by RSS ([#3](https://github.com/neul-labs/fast-crewai/issues/3)).
 
 ### Key Features by Component
 
@@ -190,8 +166,7 @@ Latest benchmark results (see [BENCHMARK.md](BENCHMARK.md) for full details):
 - Parallel task scheduling via Tokio
 
 **Serialization**
-- serde-based JSON serialization (34x faster)
-- Lower memory footprint (58% less)
+- serde-based JSON serialization
 
 ## 🛠️ Development & Testing
 
@@ -236,7 +211,7 @@ For complete documentation, visit the [docs/](docs/) directory.
 
 ### Dependencies
 
-- **CrewAI**: Any recent version supported
+- **CrewAI**: Tested with 1.7.2 (January 2026); CrewAI 1.10+ is not yet supported by the shim ([#2](https://github.com/neul-labs/fast-crewai/issues/2), [#4](https://github.com/neul-labs/fast-crewai/issues/4))
 - **Rust toolchain**: Optional, for native extensions (provides maximum performance)
   - PyO3 0.23+ is used for Python-Rust bindings
   - Falls back to pure Python if Rust extensions aren't available
@@ -268,7 +243,7 @@ MIT License - see [LICENSE](LICENSE) file for details.
 - **Issues**: [GitHub Issues](https://github.com/neul-labs/fast-crewai/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/neul-labs/fast-crewai/discussions)
 
-Fast-CrewAI is in **active development**. Memory and database acceleration are production-ready, with ongoing optimization for tools and tasks.
+Fast-CrewAI is in **active development**. Memory and database acceleration target CrewAI releases before 1.10; support for CrewAI's new memory system and Rust tool and task execution are in progress.
 
 ## Part of the Neul Labs toolchain
 
@@ -277,6 +252,6 @@ Fast-CrewAI is part of the Neul Labs accelerators family. Explore the rest of th
 | Project | What it does |
 |---------|--------------|
 | [fast-litellm](https://fast-litellm.neullabs.com) | Drop-in Rust acceleration for LiteLLM. |
-| [fast-langgraph](https://fast-langgraph.neullabs.com) | Rust accelerators for LangGraph — up to 700x faster checkpoints. |
-| [fast-axolotl](https://fast-axolotl.neullabs.com) | Rust extensions for Axolotl fine-tuning — no OOM on large datasets. |
+| [fast-langgraph](https://fast-langgraph.neullabs.com) | Rust accelerators for LangGraph — Rust-backed checkpointing, state updates and caching. |
+| [fast-axolotl](https://fast-axolotl.neullabs.com) | Rust extensions for Axolotl fine-tuning — streaming data loading, hashing and packing. |
 | [fastagentic](https://fastagentic.neullabs.com) | Build agents with any framework; ship them with FastAgentic. |
