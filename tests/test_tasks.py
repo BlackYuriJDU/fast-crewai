@@ -232,9 +232,7 @@ def _rust_path_available():
         False,
         pytest.param(
             True,
-            marks=pytest.mark.skipif(
-                not _rust_path_available(), reason="Rust extension not built"
-            ),
+            marks=pytest.mark.skipif(not _rust_path_available(), reason="Rust extension not built"),
         ),
     ],
     ids=["python", "rust"],
