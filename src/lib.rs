@@ -883,7 +883,6 @@ impl RustTaskExecutor {
     }
 }
 
-/// A high-performance SQLite wrapper with FTS5 support
 /// Turn free text into an FTS5 query that matches its words literally.
 ///
 /// Each whitespace-separated term becomes an FTS5 string (wrapped in double
@@ -900,6 +899,7 @@ fn fts5_literal_query(query: &str) -> String {
         .join(" ")
 }
 
+/// A high-performance SQLite wrapper with FTS5 support
 #[pyclass]
 pub struct RustSQLiteWrapper {
     connection_pool: Arc<Mutex<r2d2::Pool<r2d2_sqlite::SqliteConnectionManager>>>,
